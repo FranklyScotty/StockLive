@@ -16,6 +16,18 @@ fun chartHeights(closes: List<Double>, start: Double): List<Float> {
     return closes.map { (0.5 - (it - start) / span / 2).toFloat() }
 }
 
+// Compares dotted versions such as "v1.10" and "1.9" number by number.
+fun isNewer(tag: String, current: String): Boolean {
+    fun parts(v: String) = v.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }
+    val a = parts(tag)
+    val b = parts(current)
+    for (i in 0 until maxOf(a.size, b.size)) {
+        val difference = a.getOrElse(i) { 0 } - b.getOrElse(i) { 0 }
+        if (difference != 0) return difference > 0
+    }
+    return false
+}
+
 // mode: "percent", "dollar", or "total" (both).
 fun line(symbol: String, price: Double, previous: Double, mode: String): String {
     val change = price - previous

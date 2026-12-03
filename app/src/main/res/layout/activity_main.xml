@@ -99,5 +99,13 @@
             android:layout_height="64dp"
             android:layout_marginTop="8dp"
             android:text="Stop" />
+
+        <Button
+            android:id="@+id/update"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Check for update" />
     </LinearLayout>
 </ScrollView>

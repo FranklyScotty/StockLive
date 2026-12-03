@@ -12,6 +12,13 @@ class QuotesTest {
         assertEquals(emptyList<Float>(), chartHeights(emptyList(), 10.0))
     }
 
+    @Test fun versions() {
+        assertEquals(true, isNewer("v1.10", "1.9"))
+        assertEquals(true, isNewer("v1.3.1", "1.3"))
+        assertEquals(false, isNewer("v1.3", "1.3"))
+        assertEquals(false, isNewer("v1.2", "1.3"))
+    }
+
     @Test fun lines() {
         assertEquals("X  1,100.00  ▲ 10.00%", line("X", 1100.0, 1000.0, "percent"))
         assertEquals("X  90.00  ▼ 10.00%", line("X", 90.0, 100.0, "percent"))

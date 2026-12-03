@@ -40,6 +40,23 @@ class MainActivity : AppCompatActivity() {
         findViewById<android.view.View>(R.id.stop).setOnClickListener {
             stopService(Intent(this, QuoteService::class.java))
         }
+        findViewById<android.view.View>(R.id.update).setOnClickListener { checkForUpdate(it) }
+    }
+
+    private fun checkForUpdate(button: android.view.View) {
+        button.isEnabled = false
+        toast("Checking…")
+        kotlin.concurrent.thread {
+            val message = try {
+                update(applicationContext)
+            } catch (e: Exception) {
+                "Update failed: ${e.message}"
+            }
+            runOnUiThread {
+                button.isEnabled = true
+                toast(message)
+            }
+        }
     }
 
     private fun startTicker() {
