@@ -1,5 +1,9 @@
 package com.example.stocklive
 
+import java.time.DayOfWeek
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.Locale
 
 fun parseSymbols(text: String): List<String> =
@@ -14,6 +18,17 @@ fun percent(price: Double, previous: Double): Double =
 fun chartHeights(closes: List<Double>, start: Double): List<Float> {
     val span = closes.maxOfOrNull { Math.abs(it - start) }?.takeIf { it > 0 } ?: 1.0
     return closes.map { (0.5 - (it - start) / span / 2).toFloat() }
+}
+
+// US regular hours, plus 5 minutes so the closing price settles. Crypto never closes.
+// shortcut: exchange holidays and early closes count as open (harmless extra checks), and
+// non-US exchanges follow US hours; use each quote's trading period if that matters.
+fun isMarketOpen(symbols: List<String>, now: Instant): Boolean {
+    if (symbols.any { it.endsWith("-USD") }) return true
+    val ny = now.atZone(ZoneId.of("America/New_York"))
+    val time = ny.toLocalTime()
+    return ny.dayOfWeek != DayOfWeek.SATURDAY && ny.dayOfWeek != DayOfWeek.SUNDAY &&
+        time >= LocalTime.of(9, 30) && time < LocalTime.of(16, 5)
 }
 
 // Compares dotted versions such as "v1.10" and "1.9" number by number.

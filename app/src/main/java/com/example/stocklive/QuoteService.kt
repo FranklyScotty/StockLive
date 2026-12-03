@@ -27,6 +27,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.text.DateFormat
+import java.time.Instant
 import java.util.Date
 
 private class Quote(val price: Double, val previous: Double, val closes: List<Double>)
@@ -35,6 +36,9 @@ class QuoteService : Service() {
     private val thread = HandlerThread("quotes").apply { start() }
     private val handler by lazy { Handler(thread.looper) }
     @Volatile private var stopped = false
+    // Set once prices were fetched after the close; no more requests until the market reopens.
+    // Only touched on the handler thread.
+    private var haveClosingPrices = false
 
     private val tick = object : Runnable {
         override fun run() {
@@ -62,6 +66,8 @@ class QuoteService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
         ServiceCompat.startForeground(this, ID, build("Loading prices…", "", null, null), type)
+        // Start / update always fetches once, even when closed, so new settings show.
+        handler.post { haveClosingPrices = false }
         kick()
         return START_STICKY
     }
@@ -127,6 +133,8 @@ class QuoteService : Service() {
     private fun refresh() {
         val symbols = parseSymbols(getSharedPreferences("settings", MODE_PRIVATE).getString("symbols", "")!!)
         val body = StringBuilder()
+        val open = isMarketOpen(symbols, Instant.now())
+        if (!open && haveClosingPrices) return
         var title = ""
         var chip: String? = null
         var graph: Bitmap? = null
@@ -149,6 +157,8 @@ class QuoteService : Service() {
         if (stopped) return
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
         body.append("${if (failed == 0) "Updated" else "Checked"} $time")
+        if (!open) body.append(" · Market closed")
+        haveClosingPrices = !open && failed == 0
         getSystemService(NotificationManager::class.java)
             .notify(ID, build(title.ifEmpty { "No symbols set" }, body, chip, graph))
     }

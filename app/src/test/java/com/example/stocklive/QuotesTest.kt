@@ -12,6 +12,17 @@ class QuotesTest {
         assertEquals(emptyList<Float>(), chartHeights(emptyList(), 10.0))
     }
 
+    @Test fun marketHours() {
+        fun open(utc: String, symbol: String = "SPY") = isMarketOpen(listOf(symbol), java.time.Instant.parse(utc))
+        assertEquals(false, open("2026-12-03T14:29:00Z")) // Thursday 9:29 New York
+        assertEquals(true, open("2026-12-03T14:30:00Z"))
+        assertEquals(true, open("2026-12-03T21:04:00Z"))
+        assertEquals(false, open("2026-12-03T21:05:00Z"))
+        assertEquals(false, open("2026-12-05T17:00:00Z")) // Saturday
+        assertEquals(true, open("2026-07-06T13:30:00Z")) // daylight saving time
+        assertEquals(true, open("2026-12-05T17:00:00Z", "BTC-USD"))
+    }
+
     @Test fun versions() {
         assertEquals(true, isNewer("v1.10", "1.9"))
         assertEquals(true, isNewer("v1.3.1", "1.3"))
