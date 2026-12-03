@@ -10,6 +10,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.graphics.Paint
+import android.graphics.Path
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
@@ -22,6 +28,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.text.DateFormat
 import java.util.Date
+
+private class Quote(val price: Double, val previous: Double, val closes: List<Double>)
 
 class QuoteService : Service() {
     private val thread = HandlerThread("quotes").apply { start() }
@@ -52,12 +60,8 @@ class QuoteService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) {
-            stopSelf()
-            return START_NOT_STICKY
-        }
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, ID, build("Loading prices…", "", null), type)
+        ServiceCompat.startForeground(this, ID, build("Loading prices…", "", null, null), type)
         kick()
         return START_STICKY
     }
@@ -68,20 +72,56 @@ class QuoteService : Service() {
     }
 
     // shortcut: unofficial Yahoo endpoint, no key; swap for a keyed API if it starts refusing.
-    private fun fetch(symbol: String): Pair<Double, Double> {
+    private fun fetch(symbol: String): Quote {
         val url = URL("https://query1.finance.yahoo.com/v8/finance/chart/" +
-            URLEncoder.encode(symbol, "UTF-8") + "?interval=1d&range=1d")
+            URLEncoder.encode(symbol, "UTF-8") + "?interval=5m&range=1d")
         val connection = url.openConnection() as HttpURLConnection
         connection.connectTimeout = 8000
         connection.readTimeout = 8000
         connection.setRequestProperty("User-Agent", "Mozilla/5.0")
         try {
-            val meta = JSONObject(connection.inputStream.bufferedReader().readText())
-                .getJSONObject("chart").getJSONArray("result").getJSONObject(0).getJSONObject("meta")
-            return meta.getDouble("regularMarketPrice") to meta.getDouble("chartPreviousClose")
+            val result = JSONObject(connection.inputStream.bufferedReader().readText())
+                .getJSONObject("chart").getJSONArray("result").getJSONObject(0)
+            val meta = result.getJSONObject("meta")
+            // Gaps come back as null, and there are no closes at all before the first trade.
+            val array = result.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).optJSONArray("close")
+            val closes = (0 until (array?.length() ?: 0)).map { array!!.optDouble(it) }.filterNot { it.isNaN() }
+            return Quote(meta.getDouble("regularMarketPrice"), meta.getDouble("chartPreviousClose"), closes)
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun chart(quote: Quote): Bitmap? {
+        val heights = chartHeights(quote.closes, quote.previous)
+        if (heights.size < 2) return null
+        val width = 256f
+        val height = 192f
+        val pad = 8f
+        val bitmap = Bitmap.createBitmap(width.toInt(), height.toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = Color.GRAY
+            pathEffect = DashPathEffect(floatArrayOf(10f, 8f), 0f)
+        }
+        canvas.drawLine(pad, height / 2, width - pad, height / 2, paint)
+        val path = Path()
+        heights.forEachIndexed { i, h ->
+            val x = pad + i * (width - 2 * pad) / (heights.size - 1)
+            val y = pad + h * (height - 2 * pad)
+            // The line begins on the middle (starting price) line.
+            if (i == 0) path.moveTo(x, height / 2)
+            path.lineTo(x, y)
+        }
+        paint.pathEffect = null
+        paint.strokeWidth = 7f
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.color = getColor(
+            if (quote.price < quote.previous) android.R.color.holo_red_light else android.R.color.holo_green_dark)
+        canvas.drawPath(path, paint)
+        return bitmap
     }
 
     private fun refresh() {
@@ -89,12 +129,16 @@ class QuoteService : Service() {
         val body = StringBuilder()
         var title = ""
         var chip: String? = null
+        var graph: Bitmap? = null
+        val mode = getSharedPreferences("settings", MODE_PRIVATE).getString("mode", "percent")!!
         var failed = 0
         for (symbol in symbols) {
             val row = try {
-                val (price, previous) = fetch(symbol)
-                if (chip == null) chip = "%.2f".format(price)
-                line(symbol, price, previous)
+                val quote = fetch(symbol)
+                if (chip == null) chip = "%.2f".format(quote.price)
+                // The chart is for the first symbol, the one in the title.
+                if (title.isEmpty()) graph = chart(quote)
+                line(symbol, quote.price, quote.previous, mode)
             } catch (e: Exception) {
                 failed++
                 "$symbol  unavailable"
@@ -106,14 +150,12 @@ class QuoteService : Service() {
         val time = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())
         body.append("${if (failed == 0) "Updated" else "Checked"} $time")
         getSystemService(NotificationManager::class.java)
-            .notify(ID, build(title.ifEmpty { "No symbols set" }, body, chip))
+            .notify(ID, build(title.ifEmpty { "No symbols set" }, body, chip, graph))
     }
 
-    private fun build(title: String, body: CharSequence, chip: String?): Notification {
+    private fun build(title: String, body: CharSequence, chip: String?, graph: Bitmap?): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val stop = PendingIntent.getService(
-            this, 1, Intent(this, QuoteService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stock)
             .setColor(getColor(android.R.color.system_accent1_600))
@@ -121,7 +163,7 @@ class QuoteService : Service() {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(open)
-            .addAction(0, "Stop", stop)
+            .setLargeIcon(graph)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
@@ -147,6 +189,5 @@ class QuoteService : Service() {
     private companion object {
         const val CHANNEL = "prices"
         const val ID = 1
-        const val STOP = "stop"
     }
 }

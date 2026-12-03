@@ -29,6 +29,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButtonToggleGroup>(R.id.interval).check(
             when (prefs.getInt("seconds", 60)) { 15 -> R.id.s15; 300 -> R.id.s300; else -> R.id.s60 })
 
+        findViewById<MaterialButtonToggleGroup>(R.id.mode).check(
+            when (prefs.getString("mode", "percent")) { "dollar" -> R.id.dollar; "total" -> R.id.total; else -> R.id.percent })
+
         findViewById<android.view.View>(R.id.start).setOnClickListener {
             if (Build.VERSION.SDK_INT >= 33 && !NotificationManagerCompat.from(this).areNotificationsEnabled())
                 askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -45,7 +48,11 @@ class MainActivity : AppCompatActivity() {
         val seconds = when (findViewById<MaterialButtonToggleGroup>(R.id.interval).checkedButtonId) {
             R.id.s15 -> 15; R.id.s300 -> 300; else -> 60
         }
+        val mode = when (findViewById<MaterialButtonToggleGroup>(R.id.mode).checkedButtonId) {
+            R.id.dollar -> "dollar"; R.id.total -> "total"; else -> "percent"
+        }
         getSharedPreferences("settings", MODE_PRIVATE).edit()
+            .putString("mode", mode)
             .putString("symbols", symbols.joinToString(", ")).putInt("seconds", seconds).apply()
         startForegroundService(Intent(this, QuoteService::class.java))
     }
