@@ -24,7 +24,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:hint="Symbols"
-            app:helperText="Comma separated, up to 6. The first one shows in the status bar chip.">
+            app:helperText="Comma separated, up to 6. The first one shows in the status bar chip and chart.">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/symbols"
@@ -64,7 +64,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:layout_marginBottom="8dp"
-            android:text="Show day\'s change as"
+            android:text="Show"
             android:textAppearance="?attr/textAppearanceTitleMedium" />
 
         <com.google.android.material.button.MaterialButtonToggleGroup
@@ -76,13 +76,13 @@
 
             <Button android:id="@+id/percent" style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="%" />
+                android:layout_weight="1" android:text="% today" />
             <Button android:id="@+id/dollar" style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="$" />
+                android:layout_weight="1" android:text="$ today" />
             <Button android:id="@+id/total" style="?attr/materialButtonOutlinedStyle"
                 android:layout_width="0dp" android:layout_height="wrap_content"
-                android:layout_weight="1" android:text="Total" />
+                android:layout_weight="1" android:text="Price" />
         </com.google.android.material.button.MaterialButtonToggleGroup>
 
         <Button

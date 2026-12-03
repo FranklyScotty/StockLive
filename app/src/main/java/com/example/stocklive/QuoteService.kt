@@ -135,7 +135,7 @@ class QuoteService : Service() {
         for (symbol in symbols) {
             val row = try {
                 val quote = fetch(symbol)
-                if (chip == null) chip = "%.2f".format(quote.price)
+                if (chip == null) chip = chipText(quote.price, quote.previous, mode)
                 // The chart is for the first symbol, the one in the title.
                 if (title.isEmpty()) graph = chart(quote)
                 line(symbol, quote.price, quote.previous, mode)
