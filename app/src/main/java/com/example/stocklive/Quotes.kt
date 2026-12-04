@@ -31,6 +31,27 @@ fun isMarketOpen(symbols: List<String>, now: Instant): Boolean {
         time >= LocalTime.of(9, 30) && time < LocalTime.of(16, 5)
 }
 
+private val NEW_YORK = ZoneId.of("America/New_York")
+private val SHOW: LocalTime = LocalTime.of(9, 30)
+private val HIDE: LocalTime = LocalTime.of(16, 30)
+
+private fun isWeekday(day: DayOfWeek) = day != DayOfWeek.SATURDAY && day != DayOfWeek.SUNDAY
+
+// The notification is scheduled from the open until 30 minutes after the close.
+fun isShowTime(now: Instant): Boolean {
+    val ny = now.atZone(NEW_YORK)
+    return isWeekday(ny.dayOfWeek) && ny.toLocalTime() >= SHOW && ny.toLocalTime() < HIDE
+}
+
+// The next weekday show or hide time strictly after now.
+fun nextChange(now: Instant): Instant {
+    val today = now.atZone(NEW_YORK).toLocalDate()
+    return generateSequence(today) { it.plusDays(1) }
+        .filter { isWeekday(it.dayOfWeek) }
+        .flatMap { sequenceOf(SHOW, HIDE).map { time -> it.atTime(time).atZone(NEW_YORK).toInstant() } }
+        .first { it > now }
+}
+
 // Compares dotted versions such as "v1.10" and "1.9" number by number.
 fun isNewer(tag: String, current: String): Boolean {
     fun parts(v: String) = v.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }

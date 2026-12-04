@@ -38,6 +38,8 @@ class MainActivity : AppCompatActivity() {
             else startTicker()
         }
         findViewById<android.view.View>(R.id.stop).setOnClickListener {
+            getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+            cancelSchedule(this)
             stopService(Intent(this, QuoteService::class.java))
         }
         findViewById<android.view.View>(R.id.update).setOnClickListener { checkForUpdate(it) }
@@ -70,8 +72,10 @@ class MainActivity : AppCompatActivity() {
         }
         getSharedPreferences("settings", MODE_PRIVATE).edit()
             .putString("mode", mode)
+            .putBoolean("enabled", true)
             .putString("symbols", symbols.joinToString(", ")).putInt("seconds", seconds).apply()
         startForegroundService(Intent(this, QuoteService::class.java))
+        scheduleNext(this)
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()

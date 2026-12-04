@@ -23,6 +23,17 @@ class QuotesTest {
         assertEquals(true, open("2026-12-05T17:00:00Z", "BTC-USD"))
     }
 
+    @Test fun schedule() {
+        fun at(utc: String) = java.time.Instant.parse(utc)
+        assertEquals(false, isShowTime(at("2026-12-03T14:29:59Z")))
+        assertEquals(true, isShowTime(at("2026-12-03T14:30:00Z")))
+        assertEquals(true, isShowTime(at("2026-12-03T21:29:59Z")))
+        assertEquals(false, isShowTime(at("2026-12-03T21:30:00Z")))
+        assertEquals(at("2026-12-03T21:30:00Z"), nextChange(at("2026-12-03T14:30:00Z")))
+        assertEquals(at("2026-12-07T14:30:00Z"), nextChange(at("2026-12-04T21:30:00Z"))) // Friday to Monday
+        assertEquals(at("2026-03-09T13:30:00Z"), nextChange(at("2026-03-06T22:00:00Z"))) // clocks change
+    }
+
     @Test fun versions() {
         assertEquals(true, isNewer("v1.10", "1.9"))
         assertEquals(true, isNewer("v1.3.1", "1.3"))
