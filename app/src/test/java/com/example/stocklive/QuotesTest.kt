@@ -34,6 +34,14 @@ class QuotesTest {
         assertEquals(at("2026-03-09T13:30:00Z"), nextChange(at("2026-03-06T22:00:00Z"))) // clocks change
     }
 
+    @Test fun staleQuotes() {
+        fun stale(trade: String, now: String) = isStale(java.time.Instant.parse(trade), java.time.Instant.parse(now))
+        assertEquals(true, stale("2026-12-03T21:00:00Z", "2026-12-04T14:30:00Z")) // at the open, nothing traded yet
+        assertEquals(false, stale("2026-12-04T14:30:11Z", "2026-12-04T14:30:56Z"))
+        assertEquals(false, stale("2026-12-03T21:00:00Z", "2026-12-04T14:00:00Z")) // before the open
+        assertEquals(false, stale("2026-12-04T21:00:00Z", "2026-12-05T17:00:00Z")) // weekend
+    }
+
     @Test fun versions() {
         assertEquals(true, isNewer("v1.10", "1.9"))
         assertEquals(true, isNewer("v1.3.1", "1.3"))

@@ -52,6 +52,14 @@ fun nextChange(now: Instant): Instant {
         .first { it > now }
 }
 
+// True once today's session has opened but the quote's last trade is from an earlier day,
+// so its change is still the previous session's.
+fun isStale(lastTrade: Instant, now: Instant): Boolean {
+    val ny = now.atZone(NEW_YORK)
+    return isWeekday(ny.dayOfWeek) && ny.toLocalTime() >= SHOW &&
+        lastTrade.atZone(NEW_YORK).toLocalDate() < ny.toLocalDate()
+}
+
 // Compares dotted versions such as "v1.10" and "1.9" number by number.
 fun isNewer(tag: String, current: String): Boolean {
     fun parts(v: String) = v.removePrefix("v").split('.').map { it.toIntOrNull() ?: 0 }

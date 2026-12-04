@@ -30,7 +30,7 @@ import java.text.DateFormat
 import java.time.Instant
 import java.util.Date
 
-private class Quote(val price: Double, val previous: Double, val closes: List<Double>)
+private class Quote(val price: Double, val previous: Double, val closes: List<Double>, val stale: Boolean = false)
 
 class QuoteService : Service() {
     private val thread = HandlerThread("quotes").apply { start() }
@@ -38,6 +38,7 @@ class QuoteService : Service() {
     @Volatile private var stopped = false
     // Set once prices were fetched after the close; no more requests until the market reopens.
     // Only touched on the handler thread.
+    private var awaitingTrades = false
     private var haveClosingPrices = false
 
     private val tick = object : Runnable {
@@ -45,7 +46,8 @@ class QuoteService : Service() {
             refresh()
             val seconds = getSharedPreferences("settings", MODE_PRIVATE).getInt("seconds", 60)
             handler.removeCallbacks(this)
-            if (!stopped) handler.postDelayed(this, seconds * 1000L)
+            // Right after the open, retry quickly until today's first trades arrive.
+            if (!stopped) handler.postDelayed(this, (if (awaitingTrades) minOf(seconds, 15) else seconds) * 1000L)
         }
     }
     // Delayed posts stall while the phone sleeps, so refresh as soon as the screen wakes.
@@ -92,7 +94,12 @@ class QuoteService : Service() {
             // Gaps come back as null, and there are no closes at all before the first trade.
             val array = result.getJSONObject("indicators").getJSONArray("quote").getJSONObject(0).optJSONArray("close")
             val closes = (0 until (array?.length() ?: 0)).map { array!!.optDouble(it) }.filterNot { it.isNaN() }
-            return Quote(meta.getDouble("regularMarketPrice"), meta.getDouble("chartPreviousClose"), closes)
+            val price = meta.getDouble("regularMarketPrice")
+            val lastTrade = Instant.ofEpochSecond(meta.getLong("regularMarketTime"))
+            // Nothing traded yet today: show no change and no chart rather than yesterday's.
+            if (!symbol.endsWith("-USD") && isStale(lastTrade, Instant.now()))
+                return Quote(price, price, emptyList(), stale = true)
+            return Quote(price, meta.getDouble("chartPreviousClose"), closes)
         } finally {
             connection.disconnect()
         }
@@ -140,9 +147,11 @@ class QuoteService : Service() {
         var graph: Bitmap? = null
         val mode = getSharedPreferences("settings", MODE_PRIVATE).getString("mode", "percent")!!
         var failed = 0
+        awaitingTrades = false
         for (symbol in symbols) {
             val row = try {
                 val quote = fetch(symbol)
+                if (quote.stale) awaitingTrades = true
                 if (chip == null) chip = chipText(quote.price, quote.previous, mode)
                 // The chart is for the first symbol, the one in the title.
                 if (title.isEmpty()) graph = chart(quote)
