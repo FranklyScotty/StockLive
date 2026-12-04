@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.textfield.TextInputEditText
+import java.time.Instant
 
 class MainActivity : AppCompatActivity() {
     private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -74,8 +75,14 @@ class MainActivity : AppCompatActivity() {
             .putString("mode", mode)
             .putBoolean("enabled", true)
             .putString("symbols", symbols.joinToString(", ")).putInt("seconds", seconds).apply()
-        startForegroundService(Intent(this, QuoteService::class.java))
         scheduleNext(this)
+        val service = Intent(this, QuoteService::class.java)
+        // Crypto never closes, so it starts at any hour.
+        if (isShowTime(Instant.now()) || symbols.any { it.endsWith("-USD") }) startForegroundService(service)
+        else {
+            stopService(service)
+            toast("Live notifications will start at market open")
+        }
     }
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
