@@ -73,17 +73,15 @@ fun isNewer(tag: String, current: String): Boolean {
 }
 
 // mode: "percent" or "dollar" for the day's change, "total" for just the price of one share.
-private fun change(price: Double, previous: Double, mode: String): String {
-    val arrow = if (price < previous) "▼" else "▲"
-    return arrow + if (mode == "dollar") String.format(Locale.US, "$%,.2f", Math.abs(price - previous))
+private fun amount(price: Double, previous: Double, mode: String): String =
+    if (mode == "dollar") String.format(Locale.US, "$%,.2f", Math.abs(price - previous))
     else String.format(Locale.US, "%.2f%%", Math.abs(percent(price, previous)))
-}
 
-// The status bar chip has room for about 7 characters, so it shows one value only.
+// The status bar chip has room for about 7 characters. Its icon is the direction arrow.
 fun chipText(price: Double, previous: Double, mode: String): String =
-    if (mode == "total") String.format(Locale.US, "%.2f", price) else change(price, previous, mode)
+    if (mode == "total") String.format(Locale.US, "%.2f", price) else amount(price, previous, mode)
 
 fun line(symbol: String, price: Double, previous: Double, mode: String): String {
-    val shown = if (mode == "total") "" else "  " + change(price, previous, mode)
+    val shown = if (mode == "total") "" else "  " + (if (price < previous) "▼" else "▲") + amount(price, previous, mode)
     return String.format(Locale.US, "%s  %,.2f%s", symbol, price, shown)
 }

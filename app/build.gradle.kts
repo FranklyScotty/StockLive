@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.stocklive"
         minSdk = 31
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.9"
+        versionCode = 11
+        versionName = "1.10"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

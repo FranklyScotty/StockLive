@@ -53,8 +53,8 @@ class QuotesTest {
         assertEquals("X  1,100.00  ▲10.00%", line("X", 1100.0, 1000.0, "percent"))
         assertEquals("X  90.00  ▼$10.00", line("X", 90.0, 100.0, "dollar"))
         assertEquals("X  1,100.00", line("X", 1100.0, 1000.0, "total"))
-        assertEquals("▼10.00%", chipText(90.0, 100.0, "percent"))
-        assertEquals("▲$0.50", chipText(100.5, 100.0, "dollar"))
+        assertEquals("10.00%", chipText(90.0, 100.0, "percent"))
+        assertEquals("$0.50", chipText(100.5, 100.0, "dollar"))
         assertEquals("1100.00", chipText(1100.0, 1000.0, "total"))
         assertEquals(0.0, percent(5.0, 0.0), 0.0)
     }

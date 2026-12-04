@@ -67,7 +67,7 @@ class QuoteService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, ID, build("Loading prices…", "", null, null), type)
+        ServiceCompat.startForeground(this, ID, build("Loading prices…", "", null, null, R.drawable.ic_stock), type)
         // Start / update always fetches once, even when closed, so new settings show.
         handler.post { haveClosingPrices = false }
         kick()
@@ -147,12 +147,20 @@ class QuoteService : Service() {
         var graph: Bitmap? = null
         val mode = getSharedPreferences("settings", MODE_PRIVATE).getString("mode", "percent")!!
         var failed = 0
+        var icon = R.drawable.ic_stock
         awaitingTrades = false
         for (symbol in symbols) {
             val row = try {
                 val quote = fetch(symbol)
                 if (quote.stale) awaitingTrades = true
-                if (chip == null) chip = chipText(quote.price, quote.previous, mode)
+                if (chip == null) {
+                    chip = chipText(quote.price, quote.previous, mode)
+                    icon = when {
+                        quote.price > quote.previous -> R.drawable.ic_up
+                        quote.price < quote.previous -> R.drawable.ic_down
+                        else -> R.drawable.ic_stock
+                    }
+                }
                 // The chart is for the first symbol, the one in the title.
                 if (title.isEmpty()) graph = chart(quote)
                 line(symbol, quote.price, quote.previous, mode)
@@ -169,14 +177,14 @@ class QuoteService : Service() {
         if (!open) body.append(" · Market closed")
         haveClosingPrices = !open && failed == 0
         getSystemService(NotificationManager::class.java)
-            .notify(ID, build(title.ifEmpty { "No symbols set" }, body, chip, graph))
+            .notify(ID, build(title.ifEmpty { "No symbols set" }, body, chip, graph, icon))
     }
 
-    private fun build(title: String, body: CharSequence, chip: String?, graph: Bitmap?): Notification {
+    private fun build(title: String, body: CharSequence, chip: String?, graph: Bitmap?, icon: Int): Notification {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stock)
+            .setSmallIcon(icon)
             .setColor(getColor(android.R.color.system_accent1_600))
             .setContentTitle(title)
             .setContentText(body)
